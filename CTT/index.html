@@ -528,7 +528,7 @@
     <div class="chart-legend" id="legendCiudad"></div>
   </div>
   <div class="mini chico">
-    <div class="mini-head">🔁 DISTRIBUCIÓN TR (tickets/cuenta esta semana)</div>
+    <div class="mini-head">🔁 DISTRIBUCIÓN TR (tickets/cuenta en el periodo)</div>
     <div class="chart-box" id="chartTRDist"></div>
   </div>
 </div>
@@ -746,6 +746,7 @@ const NIVEL3_CONOCIDOS = new Set([
   'USO DEL IPTV MANAGER','USO DEL TPROVISIONING','VISITA POR RETENCION','VISITA TECNICA','WLAN APAGADO',
 ]);
 let CURRENT_CUENTAS = [];
+let CURRENT_CUENTAS_RANGO = [];
 let CURRENT_BASE = [];
 let MODO_CONTEO = 'cuentas'; // 'cuentas' | 'tickets' -- controla el switch global
 
@@ -1025,6 +1026,27 @@ function dedupCuentas(rows){
   return Array.from(map.values());
 }
 
+// Distribucion TR (vista Cuentas): una fila por cuenta en TODO el periodo
+// filtrado, con trRango = tickets unicos de esa cuenta sumando todas las
+// semanas elegidas (no se parte por semana, para que la reincidencia
+// acumulada si alarme). Dedup por numero de ticket por si un ticket viene
+// en dos semanas (ej. 15/nov en sem46 y sem47). Se queda la fila mas reciente.
+function cuentasEnRango(rows){
+  const tickets = new Map();
+  const ultima = new Map();
+  for(const r of rows){
+    const cta = String(r.cuenta).replace(/^0+/,'');
+    if(!tickets.has(cta)) tickets.set(cta, new Set());
+    tickets.get(cta).add(r.ticket);
+    const prev = ultima.get(cta);
+    if(!prev || (r.fechaTS||0) > (prev.fechaTS||0)) ultima.set(cta, r);
+  }
+  return Array.from(ultima.entries()).map(([cta,r])=>{
+    const n = tickets.get(cta).size;
+    return Object.assign({}, r, {trRango:n, tr:n});
+  });
+}
+
 function contarTicketsPorCuenta(rows){
   const m = new Map();
   for(const r of rows){
@@ -1148,9 +1170,11 @@ function renderResumen(base, cuentasFijas){
       `<b>${prettyLabel(topV)}</b> atendió <b>${pct}%</b> de los casos (${topN} de ${total}).`));
   }
 
-  const con4mas = cuentasFijas.filter(c=>c.trTotal>=4).length;
+  // Reincidencia sobre el periodo completo (misma base que Distribucion TR)
+  const ctasRango = CURRENT_CUENTAS_RANGO;
+  const con4mas = ctasRango.filter(c=>c.trRango>=4).length;
   cuadros.push(cuadroResumen('🔁 Reincidencia', CHART_PURPLE,
-    `<b>${con4mas}</b> cuenta${con4mas===1?'':'s'} (${(con4mas/cuentasFijas.length*100).toFixed(1)}%) tuvo 4 o más tickets en la misma semana.`));
+    `<b>${con4mas}</b> cuenta${con4mas===1?'':'s'} (${ctasRango.length ? (con4mas/ctasRango.length*100).toFixed(1) : '0'}%) ${con4mas===1?'tuvo':'tuvieron'} 4 o más tickets en el periodo.`));
 
   const porHora = countBy(base,'hora');
   if(porHora.length){
@@ -1229,7 +1253,8 @@ function calcularPromedio(f){
 function renderKPIs(cuentas, totalTickets, repetidos){
   const f = getFiltros();
   const total = cuentas.length;
-  const con4mas = cuentas.filter(c=>c.trTotal>=4);
+  const con4mas = CURRENT_CUENTAS_RANGO.filter(c=>c.trRango>=4);
+  const totalRango = CURRENT_CUENTAS_RANGO.length;
   const periodoLabel = etiquetaPeriodo(f);
   const porCluster = countBy(cuentas,'clusterNorm');
   const base = baseClientesPNM(f);
@@ -1258,8 +1283,8 @@ function renderKPIs(cuentas, totalTickets, repetidos){
     <div class="kpi tono-rosa">
       <div class="icon">⚠️</div>
       <div class="label">Cuentas con 4+ TR</div>
-      <div class="value clickable" onclick='${onclickDrill('trMaxMin',4,'Cuentas con 4+ tickets en la semana')}'>${con4mas.length}</div>
-      <div class="sub">${total ? (con4mas.length/total*100).toFixed(1) : '0'}% del total</div>
+      <div class="value clickable" onclick='${onclickDrill('trMaxMin',4,'Cuentas con 4+ tickets en el periodo')}'>${con4mas.length}</div>
+      <div class="sub">${totalRango ? (con4mas.length/totalRango*100).toFixed(1) : '0'}% del total</div>
     </div>
   `;
 
@@ -1578,7 +1603,7 @@ function renderCascada(cuentas){
 
 function renderChartTRDist(datos, esTickets){
   const el = document.getElementById('chartTRDist');
-  const campo = esTickets ? 'tr' : 'trTotal';
+  const campo = esTickets ? 'tr' : 'trRango';
   const rows = countBy(datos,campo).sort((a,b)=>a[0]-b[0]);
   if(!rows.length){
     el.innerHTML = '<div class="vacio">Sin datos</div>';
@@ -1595,7 +1620,7 @@ function renderChartTRDist(datos, esTickets){
     const heightPx = Math.max(n/niceMax*PLOT_H, 4);
     const t = rows.length>1 ? idx/(rows.length-1) : 1;
     const color = hexToRgba(CHART_NAVY, 0.45+0.55*t);
-    const etiquetaDrill = esTickets ? ('Tickets con TR '+v+' en la semana') : ('Cuentas con '+v+' tickets en la semana');
+    const etiquetaDrill = esTickets ? ('Tickets con TR '+v+' en la semana') : ('Cuentas con '+v+' tickets en el periodo');
     return `<div class="vbar-item" data-idx="${idx}" onclick='${onclickDrill('trMax',v,etiquetaDrill)}'>
       <div class="vbar-value">${n}</div>
       <div class="vbar-col" style="height:${heightPx}px;background:${color};"></div>
@@ -1949,8 +1974,8 @@ function drill(mode, value, label){
   else if(mode==='n3') rows = base.filter(d=>d.n3Norm===value);
   else if(mode==='grupo') rows = base.filter(d=>d.grupoNorm===value);
   else if(mode==='hora') rows = base.filter(d=>d.hora===value && (FILTRO_DOW_HORARIO===null || d.dow===FILTRO_DOW_HORARIO));
-  else if(mode==='trMax') rows = (MODO_CONTEO==='tickets') ? base.filter(d=>d.tr===value) : cuentas.filter(d=>d.trTotal===value);
-  else if(mode==='trMaxMin') rows = cuentas.filter(d=>d.trTotal>=value);
+  else if(mode==='trMax') rows = (MODO_CONTEO==='tickets') ? base.filter(d=>d.tr===value) : CURRENT_CUENTAS_RANGO.filter(d=>d.trRango===value);
+  else if(mode==='trMaxMin') rows = CURRENT_CUENTAS_RANGO.filter(d=>d.trRango>=value);
   else if(mode==='cuenta') rows = cuentas.filter(d=>String(d.cuenta)===String(value));
   else rows = [];
   const esTicket = mode==='clusterSemana' || mode==='totalTendenciaSemana' || (MODO_CONTEO==='tickets' && (CASCADA_MODOS_BASE.includes(mode) || TR_HORA_MODOS_BASE.includes(mode)));
@@ -2007,7 +2032,8 @@ function render(){
   const ticketCounts = contarTicketsPorCuenta(filteredRows);
   const cuentas = dedupCuentas(filteredRows);
   cuentas.forEach(c=>{ c.trTotal = ticketCounts.get(c.semana+'_'+c.cuenta) || 1; });
-  const repetidos = cuentas.filter(c => c.trTotal > 1);
+  CURRENT_CUENTAS_RANGO = cuentasEnRango(filteredRows);
+  const repetidos = CURRENT_CUENTAS_RANGO.filter(c => c.trRango > 1);
   CURRENT_CUENTAS = cuentas;
   CURRENT_REPETIDOS = repetidos;
   CURRENT_FILTERED_ROWS = filteredRows;
@@ -2023,7 +2049,7 @@ function render(){
   renderChartCiudad(CURRENT_BASE);
   renderCascada(CURRENT_BASE);
   renderChartGrupo(CURRENT_BASE);
-  renderChartTRDist(CURRENT_BASE, MODO_CONTEO==='tickets');
+  renderChartTRDist(MODO_CONTEO==='tickets' ? filteredRows : CURRENT_CUENTAS_RANGO, MODO_CONTEO==='tickets');
   renderChartHorario(CURRENT_BASE);
   renderTendenciaCluster(getFiltros().ciudades);
   closeDrill();
