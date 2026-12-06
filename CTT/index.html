@@ -1016,16 +1016,6 @@ function aplicarFiltros(){
   return rows;
 }
 
-function dedupCuentas(rows){
-  const map = new Map();
-  for(const r of rows){
-    const key = r.semana+'_'+r.cuenta;
-    const prev = map.get(key);
-    if(!prev || (r.fechaTS||0) > (prev.fechaTS||0)) map.set(key, r);
-  }
-  return Array.from(map.values());
-}
-
 // Distribucion TR (vista Cuentas): una fila por cuenta en TODO el periodo
 // filtrado, con trRango = tickets unicos de esa cuenta sumando todas las
 // semanas elegidas (no se parte por semana, para que la reincidencia
@@ -1045,15 +1035,6 @@ function cuentasEnRango(rows){
     const n = tickets.get(cta).size;
     return Object.assign({}, r, {trRango:n, tr:n});
   });
-}
-
-function contarTicketsPorCuenta(rows){
-  const m = new Map();
-  for(const r of rows){
-    const key = r.semana+'_'+r.cuenta;
-    m.set(key, (m.get(key)||0)+1);
-  }
-  return m;
 }
 
 function countBy(cuentas, field){
@@ -2029,10 +2010,11 @@ function closeDrill(){
 
 function render(){
   const filteredRows = aplicarFiltros();
-  const ticketCounts = contarTicketsPorCuenta(filteredRows);
-  const cuentas = dedupCuentas(filteredRows);
-  cuentas.forEach(c=>{ c.trTotal = ticketCounts.get(c.semana+'_'+c.cuenta) || 1; });
+  // Una fila por cuenta en TODO el periodo filtrado (no por semana): la
+  // misma cuenta con tickets en 3 semanas cuenta 1 vez en Total Cuentas y
+  // en las graficas en modo Cuentas.
   CURRENT_CUENTAS_RANGO = cuentasEnRango(filteredRows);
+  const cuentas = CURRENT_CUENTAS_RANGO;
   const repetidos = CURRENT_CUENTAS_RANGO.filter(c => c.trRango > 1);
   CURRENT_CUENTAS = cuentas;
   CURRENT_REPETIDOS = repetidos;
