@@ -133,7 +133,8 @@ function renderSeccionCluster(histCluster){
       dLugarHtml = dL === 0 ? '<span class="flat">— 0</span>' : (dL > 0 ? `<span class="down">▼ +${dL}</span>` : `<span class="up">▲ ${dL}</span>`);
     }
     const clientesAnt = f.anterior ? fmtNum(f.anterior.base) : '<span class="sindato">sin dato</span>';
-    return `<tr><td>#${f.lugarActual}</td><td>${esc(f.cluster)}</td><td class="num">${clientesAnt}</td><td class="num">${pctAnt}</td><td class="num">${fmtNum(f.actual.base)}</td><td class="num">${f.actual.pct.toFixed(2)}%</td><td class="num">${dPtsHtml}</td><td class="num">${dLugarHtml}</td></tr>`;
+    const suspAnt = f.anterior ? fmtNum(f.anterior.susp) : '<span class="sindato">sin dato</span>';
+    return `<tr><td>#${f.lugarActual}</td><td>${esc(f.cluster)}</td><td class="num">${clientesAnt}</td><td class="num">${suspAnt}</td><td class="num">${pctAnt}</td><td class="num">${fmtNum(f.actual.base)}</td><td class="num">${fmtNum(f.actual.susp)}</td><td class="num">${f.actual.pct.toFixed(2)}%</td><td class="num">${dPtsHtml}</td><td class="num">${dLugarHtml}</td></tr>`;
   }).join('');
 
   let filaMejoraronHtml = '<tr><td colspan="4" class="sindato">Aún no hay historial suficiente para comparar (primera semana registrada).</td></tr>';
@@ -164,6 +165,7 @@ function renderSeccionCluster(histCluster){
     : `🏘️ Comparativa por Cluster — Semana ${semActual} (primera semana registrada)`;
   const thAnt = semAnterior !== null ? `% Sem ${semAnterior}` : '% Sem anterior';
   const thClientesAnt = semAnterior !== null ? `Clientes Sem ${semAnterior}` : 'Clientes Sem anterior';
+  const thSuspAnt = semAnterior !== null ? `Suspendidas Sem ${semAnterior}` : 'Suspendidas Sem anterior';
 
   return `
     <div class="group-banner cluster">🏘️ SUSPENDIDAS POR CLUSTER <span>— desglose interno, Piedras Negras / Monclova</span></div>
@@ -173,7 +175,7 @@ function renderSeccionCluster(histCluster){
       <div class="sec-body">
         ${hallazgoHtml}
         <table>
-          <thead><tr><th>Lugar</th><th>Cluster</th><th class="num">${thClientesAnt}</th><th class="num">${thAnt}</th><th class="num">Clientes Sem ${semActual}</th><th class="num">% Sem ${semActual}</th><th class="num">Δ pts</th><th class="num">Δ Lugar</th></tr></thead>
+          <thead><tr><th>Lugar</th><th>Cluster</th><th class="num">${thClientesAnt}</th><th class="num">${thSuspAnt}</th><th class="num">${thAnt}</th><th class="num">Clientes Sem ${semActual}</th><th class="num">Suspendidas Sem ${semActual}</th><th class="num">% Sem ${semActual}</th><th class="num">Δ pts</th><th class="num">Δ Lugar</th></tr></thead>
           <tbody>${filasHtml}</tbody>
         </table>
       </div>
