@@ -180,7 +180,7 @@ function renderSeccionCluster(histCluster){
     </div>
 
     <div class="section">
-      <div class="sec-head">📍 Evolución por Cluster — % del Total de Cuentas Suspendidas (todas las semanas)</div>
+      <div class="sec-head">📍 Evolución por Cluster — % Suspendidos (todas las semanas)</div>
       <div class="sec-body"><canvas id="chartPuntosCluster" height="90"></canvas></div>
     </div>
 
@@ -219,14 +219,14 @@ function renderPuntosCluster(histCluster){
   if(!histCluster.length) return;
   const semanas = [...new Set(histCluster.map(r => r.semana))].sort((a,b) => a-b);
   const clusters = [...new Set(histCluster.map(r => r.cluster))].sort();
+  const semUlt = semanas[semanas.length - 1];
+  const pctUlt = c => { const r = filaClusterSemana(histCluster, c, semUlt); return r ? r.pct : -1; };
   const paleta = ['#2E4C9E','#E0951A','#8B5CF6','#5C9A1B','#B9750E','#00AEEF','#E8003D','#17A398','#92278F'];
   const colorMap = {}; clusters.forEach((c,i) => colorMap[c] = paleta[i % paleta.length]);
-  const totalSusp = {};
-  semanas.forEach(s => totalSusp[s] = histCluster.filter(r => r.semana === s).reduce((a,r) => a + (r.susp||0), 0));
-  const datasets = clusters.map(cluster => {
+  const datasets = [...clusters].sort((a,b) => pctUlt(b) - pctUlt(a)).map(cluster => {
     const serie = semanas.map(s => {
       const r = filaClusterSemana(histCluster, cluster, s);
-      return (r && totalSusp[s]) ? +(r.susp / totalSusp[s] * 100).toFixed(2) : null;
+      return r ? r.pct : null;
     });
     return {label:cluster, data:serie, borderColor:colorMap[cluster], backgroundColor:colorMap[cluster], spanGaps:true, tension:.25, pointRadius:4, pointHoverRadius:6};
   });
@@ -243,10 +243,10 @@ function renderPuntosCluster(histCluster){
           const semana = semanas[ctx.dataIndex];
           const r = filaClusterSemana(histCluster, cluster, semana);
           if(!r) return `${cluster}: sin dato`;
-          return `${cluster}: ${(r.susp / totalSusp[semana] * 100).toFixed(2)}% de las suspendidas · ${fmtNum(r.susp)} de ${fmtNum(totalSusp[semana])} cuentas`;
+          return `${cluster}: ${r.pct.toFixed(2)}% · ${fmtNum(r.susp)} suspendidas de ${fmtNum(r.base)} clientes`;
         }}}
       },
-      scales: {y:{beginAtZero:true, ticks:{callback:v=>v+'%'}}}
+      scales: {y:{ticks:{callback:v=>v+'%'}}}
     }
   });
 }
