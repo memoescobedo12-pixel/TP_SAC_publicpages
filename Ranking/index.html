@@ -180,7 +180,7 @@ function renderSeccionCluster(histCluster){
     </div>
 
     <div class="section">
-      <div class="sec-head">📍 Evolución por Cluster — % y Clientes (todas las semanas)</div>
+      <div class="sec-head">📍 Evolución por Cluster — Cuentas Suspendidas (todas las semanas)</div>
       <div class="sec-body"><canvas id="chartPuntosCluster" height="90"></canvas></div>
     </div>
 
@@ -224,7 +224,7 @@ function renderPuntosCluster(histCluster){
   const datasets = clusters.map(cluster => {
     const serie = semanas.map(s => {
       const r = filaClusterSemana(histCluster, cluster, s);
-      return r ? r.pct : null;
+      return r ? r.susp : null;
     });
     return {label:cluster, data:serie, borderColor:colorMap[cluster], backgroundColor:colorMap[cluster], spanGaps:true, tension:.25, pointRadius:4, pointHoverRadius:6};
   });
@@ -241,10 +241,10 @@ function renderPuntosCluster(histCluster){
           const semana = semanas[ctx.dataIndex];
           const r = filaClusterSemana(histCluster, cluster, semana);
           if(!r) return `${cluster}: sin dato`;
-          return `${cluster}: ${r.pct.toFixed(2)}% · ${fmtNum(r.base)} clientes`;
+          return `${cluster}: ${fmtNum(r.susp)} cuentas suspendidas (${r.pct.toFixed(2)}% de ${fmtNum(r.base)} clientes)`;
         }}}
       },
-      scales: {y:{ticks:{callback:v=>v+'%'}}}
+      scales: {y:{beginAtZero:false, ticks:{callback:v=>fmtNum(v)}}}
     }
   });
 }
