@@ -2072,21 +2072,21 @@ function strip_accents_upper(s){
   if(s===null||s===undefined||s==='') return null;
   return String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
 }
-function parse_fecha(fechaStr){
+function parse_fecha(fechaStr, semana){
   if(!fechaStr) return null;
   const [diaMes, hm] = fechaStr.split(' ');
   const [dia, mes] = diaMes.split('/').map(Number);
   const [hh, mm] = hm.split(':').map(Number);
-  const anio = mes === 12 ? 2025 : 2026;
+  const anio = (mes === 12 && (semana||0) <= 1) ? 2025 : 2026;  // dic solo es 2025 en semana 1
   return new Date(anio, mes-1, dia, hh, mm);
 }
-function fecha_ts(fechaStr){
-  const dt = parse_fecha(fechaStr);
+function fecha_ts(fechaStr, semana){
+  const dt = parse_fecha(fechaStr, semana);
   return dt ? Math.floor(dt.getTime()/1000) : null;
 }
-function fecha_dow(fechaStr){
+function fecha_dow(fechaStr, semana){
   // 0=Lunes ... 6=Domingo (getDay() es 0=Domingo..6=Sabado, se convierte a ISO)
-  const dt = parse_fecha(fechaStr);
+  const dt = parse_fecha(fechaStr, semana);
   return dt ? (dt.getDay()+6)%7 : null;
 }
 function num(v){ return v===''||v===undefined ? null : Number(v); }
@@ -2115,7 +2115,7 @@ async function cargarDatosPublicos(){
       n3: n3, n3Norm: strip_accents_upper(n3),
       grupo: grupo, grupoNorm: strip_accents_upper(grupo),
       tr: num(r[7]), hora: num(r[8]), ticket: num(r[9]),
-      fecha: fecha, fechaTS: fecha_ts(fecha), dow: fecha_dow(fecha),
+      fecha: fecha, fechaTS: fecha_ts(fecha, num(r[0])), dow: fecha_dow(fecha, num(r[0])),
     };
   });
 

@@ -2120,12 +2120,12 @@ function strip_accents_upper(s){
   if(s===null||s===undefined||s==='') return null;
   return String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
 }
-function fecha_ts(fechaStr){
+function fecha_ts(fechaStr, semana){
   if(!fechaStr) return null;
   const [diaMes, hm] = fechaStr.split(' ');
   const [dia, mes] = diaMes.split('/').map(Number);
   const [hh, mm] = hm.split(':').map(Number);
-  const anio = mes === 12 ? 2025 : 2026;
+  const anio = (mes === 12 && (semana||0) <= 1) ? 2025 : 2026;  // dic solo es 2025 en semana 1
   return Math.floor(new Date(anio, mes-1, dia, hh, mm).getTime()/1000);
 }
 function num(v){ return v===''||v===undefined ? null : Number(v); }
@@ -2154,7 +2154,7 @@ async function cargarDatosPublicos(){
       descNorm: strip_accents_upper(descripcion), imputable: txt(r[7]),
       olt: txt(r[8]), colonia: colonia, coloniaNorm: strip_accents_upper(colonia),
       estado: txt(r[10]), ticket: num(r[11]), fecha: fecha,
-      fechaTS: fecha_ts(fecha), repetido60: num(r[13]), folio: txt(r[14]),
+      fechaTS: fecha_ts(fecha, num(r[0])), repetido60: num(r[13]), folio: txt(r[14]),
     };
   });
 
